@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  projects      Project[]
+  notifications Notification[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Project {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  area        Float     @default(0)
+  address     String?
+  status      ProjectStatus @default(PLANNING)
+  template    ProjectTemplate @default(ROUGHCAST)
+  userId      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgets      Budget[]
+  expenses     Expense[]
+  suppliers    Supplier[]
+  notifications Notification[]
+}
+
+model Budget {
+  id          String  @id @default(cuid())
+  name        String
+  projectId   String
+  totalBudget Float   @default(0)
+  isDefault   Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  budgetCategories BudgetCategory[]
+}
+
+model BudgetCategory {
+  id       String            @id @default(cuid())
+  name     String
+  budgetId String
+  type     CategoryType
+  amount   Float             @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  budget      Budget       @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  budgetItems BudgetItem[]
+}
+
+model BudgetItem {
+  id           String           @id @default(cuid())
+  name         String
+  categoryId   String
+  supplierId   String?
+  estimatedCost Float           @default(0)
+  actualCost   Float            @default(0)
+  unit         String?
+  quantity     Float            @default(1)
+  status       ItemStatus       @default(PENDING)
+  notes        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  category   BudgetCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  supplier   Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  expenses   Expense[]
+  invoices   Invoice[]
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  amount       Float
+  paymentMethod PaymentMethod
+  date         DateTime
+  description  String?
+  itemId       String?
+  projectId    String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  project Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  item    BudgetItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+}
+
+model Supplier {
+  id          String   @id @default(cuid())
+  name        String
+  contact     String?
+  phone       String?
+  email       String?
+  address     String?
+  projectId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  items   BudgetItem[]
+  invoices Invoice[]
+}
+
+model Invoice {
+  id        String   @id @default(cuid())
+  itemId    String
+  supplierId String
+  amount    Float
+  issueDate DateTime
+  fileUrl   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  item     BudgetItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  supplier Supplier   @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  projectId String?
+  type      NotificationType
+  title     String
+  message   String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+enum ProjectStatus {
+  PLANNING
+  DESIGNING
+  CONSTRUCTING
+  INSPECTING
+  COMPLETED
+  ARCHIVED
+}
+
+enum ProjectTemplate {
+  ROUGHCAST
+  HARDCOVER
+  PARTIAL
+  RENOVATION
+}
+
+enum CategoryType {
+  BASIC
+  MAIN_MATERIAL
+  FURNITURE
+  APPLIANCE
+  DESIGN
+  OTHER
+}
+
+enum ItemStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  CREDIT_CARD
+  TRANSFER
+  WECHAT
+  ALIPAY
+  INSTALLMENT
+  OTHER
+}
+
+enum NotificationType {
+  BUDGET_ALERT
+  PAYMENT_DUE
+  PROJECT_UPDATE
+  SYSTEM
+}
