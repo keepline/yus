@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation"
 import { auth } from "@/lib/auth"
-import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { BarChart3, Calculator, FileText, Shield, TrendingUp, Wallet } from "lucide-react"
+import { HomeButtons } from "@/components/home-buttons"
 
 export default async function Home() {
   const session = await auth()
@@ -22,14 +22,7 @@ export default async function Home() {
             <p className="text-xl text-gray-600 dark:text-gray-300 mb-8">
               专业的装修预算规划与统计平台，让装修预算更透明、更可控
             </p>
-            <div className="flex gap-4 justify-center">
-              <Button size="lg" onClick={() => redirect("/register")} className="text-lg px-8">
-                立即开始
-              </Button>
-              <Button size="lg" variant="outline" onClick={() => redirect("/login")} className="text-lg px-8">
-                登录
-              </Button>
-            </div>
+            <HomeButtons />
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">

@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth"
 import { signOut } from "@/lib/auth"
 import { LayoutDashboard, DollarSign, BarChart3, FileText, Settings, LogOut, Home } from "lucide-react"
 
-export async function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
 
   if (!session?.user) {

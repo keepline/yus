@@ -41,44 +41,39 @@
 - **Vercel** - Next.js官方推荐平台
 - **Supabase** - 数据库托管
 
-## 📦 安装部署
+## 📦 快速开始
 
-### 前置要求
-- Node.js 18+ 
-- PostgreSQL 数据库
+> 🎯 **当前阶段**: Supabase 数据库配置
 
-### 1. 克隆项目
+### 🚀 三步启动项目
+
+#### 第一步：运行配置向导
 ```bash
-git clone https://github.com/yourusername/yus.git
-cd yus
+npm run db:setup
 ```
 
-### 2. 安装依赖
+#### 第二步：配置 Supabase 数据库
+按照向导提示，在 [Supabase](https://supabase.com) 创建项目并获取连接字符串
+
+#### 第三步：初始化并启动
 ```bash
 npm install
-```
-
-### 3. 配置环境变量
-复制 `.env.example` 为 `.env` 并配置以下变量：
-
-```env
-DATABASE_URL="postgresql://user:password@host:5432/database?schema=public"
-NEXTAUTH_SECRET="your-secret-key-here"
-NEXTAUTH_URL="http://localhost:3000"
-```
-
-### 4. 初始化数据库
-```bash
-npx prisma migrate dev
-npx prisma generate
-```
-
-### 5. 启动开发服务器
-```bash
+npx prisma migrate dev --name init
+npm run db:seed
 npm run dev
 ```
 
-访问 http://localhost:3000 查看应用
+### 📖 详细文档
+
+- **⚡ [快速开始指南](QUICKSTART.md)** - 完整的配置步骤（推荐）
+- **🗄️ [Supabase 配置详解](SUPABASE_SETUP.md)** - 数据库配置教程
+- **🚀 [部署指南](DEPLOYMENT.md)** - Vercel 部署教程
+
+### 🎮 演示账户
+
+运行 `npm run db:seed` 后可使用：
+- 邮箱: `demo@example.com`
+- 密码: `123456`
 
 ## 📂 项目结构
 
