@@ -37,7 +37,7 @@ export const budgetItemSchema = z.object({
 export const expenseSchema = z.object({
   amount: z.number().min(0, "金额不能为负数"),
   paymentMethod: z.enum(["CASH", "CREDIT_CARD", "TRANSFER", "WECHAT", "ALIPAY", "INSTALLMENT", "OTHER"]),
-  date: z.date(),
+  date: z.coerce.date(),
   description: z.string().optional(),
   itemId: z.string().cuid().optional(),
   projectId: z.string().cuid(),
