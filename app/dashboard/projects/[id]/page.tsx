@@ -1,13 +1,25 @@
-import { auth } from "@/lib/auth"
-import { redirect } from "next/navigation"
-import { prisma } from "@/lib/db"
+"use client"
+
+import { useEffect, useState, use } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import { ArrowLeft, Plus, TrendingUp, Wallet, FileText, PieChart } from "lucide-react"
+import { ArrowLeft, Plus, TrendingUp, Wallet, FileText, PieChart, Loader2, Edit, Trash2, Download } from "lucide-react"
 import Link from "next/link"
+import { AddExpenseDialog } from "@/components/add-expense-dialog"
+import { SupplierManagement } from "@/components/supplier-management"
+import { BudgetItemEditDialog } from "@/components/budget-item-edit-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 const statusLabels: Record<string, string> = {
   PLANNING: "规划中",
@@ -27,52 +39,68 @@ const categoryTypeLabels: Record<string, string> = {
   OTHER: "其他费用"
 }
 
-export default async function ProjectDetailPage({
+export default function ProjectDetailPage({
   params
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
-  const session = await auth()
+  const resolvedParams = use(params)
+  const router = useRouter()
+  const [loading, setLoading] = useState(true)
+  const [project, setProject] = useState<any>(null)
+  const [showAddExpense, setShowAddExpense] = useState(false)
+  const [showEditItem, setShowEditItem] = useState(false)
+  const [editingItem, setEditingItem] = useState<any>(null)
+  const [editingCategoryId, setEditingCategoryId] = useState("")
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [deletingItem, setDeletingItem] = useState<any>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<any>(null)
+  const [showDeleteExpenseDialog, setShowDeleteExpenseDialog] = useState(false)
+  const [deletingExpense, setDeletingExpense] = useState<any>(null)
 
-  if (!session?.user) {
-    redirect("/login")
+  const fetchProject = async () => {
+    setLoading(true)
+    try {
+      const response = await fetch(`/api/projects/${resolvedParams.id}`)
+      const data = await response.json()
+      if (response.ok) {
+        setProject(data.project)
+      } else {
+        console.error("获取项目失败:", data.error)
+      }
+    } catch (error) {
+      console.error("获取项目失败:", error)
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const project = await prisma.project.findFirst({
-    where: {
-      id: params.id,
-      userId: session.user.id
-    },
-    include: {
-      budgets: {
-        include: {
-          budgetCategories: {
-            include: {
-              budgetItems: {
-                include: {
-                  supplier: true,
-                  expenses: true
-                }
-              }
-            }
-          }
-        }
-      },
-      expenses: {
-        include: {
-          item: true
-        },
-        orderBy: { date: "desc" },
-        take: 10
-      },
-      _count: {
-        select: {
-          budgets: true,
-          expenses: true
-        }
-      }
-    }
-  })
+  useEffect(() => {
+    fetchProject()
+  }, [resolvedParams.id])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-8 h-8 animate-spin" />
+      </div>
+    )
+  }
+
+  if (!project) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-2">项目未找到</h2>
+          <p className="text-muted-foreground mb-4">该项目不存在或您没有访问权限</p>
+          <Link href="/dashboard/projects">
+            <Button>返回项目列表</Button>
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   if (!project) {
     return (
@@ -125,6 +153,19 @@ export default async function ProjectDetailPage({
           </div>
         </div>
         <div className="flex gap-2">
+          <Button
+            onClick={() => {
+              window.open(`/api/projects/${project.id}/export`, "_blank")
+            }}
+            variant="outline"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            导出Excel
+          </Button>
+          <Button onClick={() => setShowAddExpense(true)} variant="outline">
+            <Plus className="w-4 h-4 mr-2" />
+            添加支出
+          </Button>
           <Link href={`/dashboard/projects/${project.id}/budgets/new`}>
             <Button>
               <Plus className="w-4 h-4 mr-2" />
@@ -177,6 +218,7 @@ export default async function ProjectDetailPage({
         <TabsList>
           <TabsTrigger value="budget">预算详情</TabsTrigger>
           <TabsTrigger value="expenses">支出记录</TabsTrigger>
+          <TabsTrigger value="suppliers">供应商</TabsTrigger>
           <TabsTrigger value="stats">统计分析</TabsTrigger>
         </TabsList>
 
@@ -230,7 +272,7 @@ export default async function ProjectDetailPage({
                             </div>
                             <div className="space-y-2">
                               {category.budgetItems.map((item) => (
-                                <div key={item.id} className="flex items-center justify-between text-sm p-2 bg-gray-50 dark:bg-gray-800 rounded">
+                                <div key={item.id} className="flex items-center justify-between text-sm p-2 bg-gray-50 dark:bg-gray-800 rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                                   <div className="flex-1">
                                     <span className="font-medium">{item.name}</span>
                                     <span className="text-gray-600 dark:text-gray-400 ml-2">
@@ -244,9 +286,45 @@ export default async function ProjectDetailPage({
                                     {item.supplier && (
                                       <span className="text-xs text-blue-600">{item.supplier.name}</span>
                                     )}
+                                    <div className="flex gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                          setEditingItem(item)
+                                          setEditingCategoryId(category.id)
+                                          setShowEditItem(true)
+                                        }}
+                                      >
+                                        <Edit className="w-3 h-3" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                          setDeletingItem(item)
+                                          setShowDeleteDialog(true)
+                                        }}
+                                      >
+                                        <Trash2 className="w-3 h-3 text-red-600" />
+                                      </Button>
+                                    </div>
                                   </div>
                                 </div>
                               ))}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full mt-2"
+                                onClick={() => {
+                                  setEditingItem(null)
+                                  setEditingCategoryId(category.id)
+                                  setShowEditItem(true)
+                                }}
+                              >
+                                <Plus className="w-4 h-4 mr-2" />
+                                添加预算项
+                              </Button>
                             </div>
                           </div>
                         )
@@ -272,19 +350,43 @@ export default async function ProjectDetailPage({
               <CardContent className="pt-6">
                 <div className="space-y-3">
                   {project.expenses.map((expense) => (
-                    <div key={expense.id} className="flex items-center justify-between p-4 border rounded-lg">
+                    <div key={expense.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
                       <div className="flex-1">
                         <div className="font-semibold">{expense.description || "未命名支出"}</div>
                         <div className="text-sm text-gray-600 dark:text-gray-400">
-                          {expense.item?.name && `关联: ${expense.item.name}`}
-                          {expense.item?.name && new Date(expense.date).toLocaleDateString()}
+                          {expense.item?.name && `关联: ${expense.item.name} • `}
+                          {new Date(expense.date).toLocaleDateString()}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-semibold text-lg">
-                          ¥{expense.amount.toLocaleString()}
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <div className="font-semibold text-lg">
+                            ¥{expense.amount.toLocaleString()}
+                          </div>
+                          <Badge variant="outline">{expense.paymentMethod}</Badge>
                         </div>
-                        <Badge variant="outline">{expense.paymentMethod}</Badge>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingExpense(expense)
+                              setShowAddExpense(true)
+                            }}
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setDeletingExpense(expense)
+                              setShowDeleteExpenseDialog(true)
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4 text-red-600" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -292,6 +394,10 @@ export default async function ProjectDetailPage({
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        <TabsContent value="suppliers" className="space-y-4">
+          <SupplierManagement projectId={resolvedParams.id} />
         </TabsContent>
 
         <TabsContent value="stats" className="space-y-4">
@@ -305,8 +411,8 @@ export default async function ProjectDetailPage({
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {categoryStats.map((cat) => (
-                    <div key={cat.type} className="space-y-1">
+                  {categoryStats.map((cat, index) => (
+                    <div key={`${cat.type}-${index}`} className="space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span>{cat.name}</span>
                         <span className="font-medium">
@@ -356,6 +462,118 @@ export default async function ProjectDetailPage({
           </div>
         </TabsContent>
       </Tabs>
+
+      <AddExpenseDialog
+        open={showAddExpense}
+        onOpenChange={(open) => {
+          setShowAddExpense(open)
+          if (!open) setEditingExpense(null)
+        }}
+        projectId={resolvedParams.id}
+        expense={editingExpense}
+        onSuccess={fetchProject}
+      />
+
+      <BudgetItemEditDialog
+        open={showEditItem}
+        onOpenChange={setShowEditItem}
+        projectId={resolvedParams.id}
+        categoryId={editingCategoryId}
+        item={editingItem}
+        onSuccess={fetchProject}
+      />
+
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除预算项 "{deletingItem?.name}" 吗？此操作不可恢复。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteDialog(false)}
+              disabled={deleting}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!deletingItem) return
+                setDeleting(true)
+                try {
+                  const response = await fetch(`/api/budget-items/${deletingItem.id}`, {
+                    method: "DELETE"
+                  })
+                  if (response.ok) {
+                    setShowDeleteDialog(false)
+                    setDeletingItem(null)
+                    fetchProject()
+                  }
+                } catch (error) {
+                  console.error("删除失败:", error)
+                } finally {
+                  setDeleting(false)
+                }
+              }}
+              disabled={deleting}
+            >
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showDeleteExpenseDialog} onOpenChange={setShowDeleteExpenseDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>确认删除支出</DialogTitle>
+            <DialogDescription>
+              确定要删除这笔支出记录吗？金额: ¥{deletingExpense?.amount.toLocaleString()}
+              <br />
+              此操作不可恢复。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowDeleteExpenseDialog(false)}
+              disabled={deleting}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={async () => {
+                if (!deletingExpense) return
+                setDeleting(true)
+                try {
+                  const response = await fetch(`/api/expenses/${deletingExpense.id}`, {
+                    method: "DELETE"
+                  })
+                  if (response.ok) {
+                    setShowDeleteExpenseDialog(false)
+                    setDeletingExpense(null)
+                    fetchProject()
+                  }
+                } catch (error) {
+                  console.error("删除失败:", error)
+                } finally {
+                  setDeleting(false)
+                }
+              }}
+              disabled={deleting}
+            >
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
